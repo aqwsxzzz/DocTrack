@@ -1,3 +1,5 @@
+export type AccessLevel = "read" | "edit";
+
 export interface Client {
   id: string;
   name: string;
@@ -5,8 +7,13 @@ export interface Client {
   created_at: string;
 }
 
+/** A client as seen by the caller, with the caller's level on it. */
+export interface ClientWithAccess extends Client {
+  access_level: AccessLevel;
+}
+
 export interface ClientListResponse {
-  items: Client[];
+  items: ClientWithAccess[];
   total: number;
 }
 
@@ -19,7 +26,13 @@ export interface ClientMember {
   id: string;
   email: string;
   full_name: string;
+  access_level: AccessLevel;
   granted_at: string;
+}
+
+export interface MemberGrant {
+  userId: string;
+  accessLevel: AccessLevel;
 }
 
 export interface AssignableUser {
@@ -34,4 +47,6 @@ export interface ClientListParams {
   limit: number;
   offset: number;
   search: string;
+  /** "edit" narrows to clients the caller may edit. */
+  access?: AccessLevel;
 }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
+import { rateLimitMessage } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -24,25 +25,49 @@ const registerSchema = z.object({
 
 type RegisterValues = z.infer<typeof registerSchema>;
 
-export function RegisterForm(): React.JSX.Element {
+interface RegisterFormProps {
+  token: string;
+  /** When the invite is locked to an email, it is prefilled and read-only. */
+  invitedEmail: string | null;
+}
+
+function registerErrorMessage(error: Error): string {
+  const limited = rateLimitMessage(error);
+  if (limited) {
+    return limited;
+  }
+  if (!isAxiosError(error)) {
+    return "No se pudo crear la cuenta. Intentá de nuevo";
+  }
+  if (error.response?.status === 409) {
+    return "Ya existe una cuenta con este correo";
+  }
+  const detail: unknown = error.response?.data?.detail;
+  if (error.response?.status === 400 && typeof detail === "string") {
+    return detail;
+  }
+  return "No se pudo crear la cuenta. Intentá de nuevo";
+}
+
+export function RegisterForm({
+  token,
+  invitedEmail,
+}: RegisterFormProps): React.JSX.Element {
   const navigate = useNavigate();
   const mutation = useRegisterMutation();
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { full_name: "", email: "", password: "" },
+    defaultValues: { full_name: "", email: invitedEmail ?? "", password: "" },
   });
 
   function onSubmit(values: RegisterValues): void {
-    mutation.mutate(values, {
-      onSuccess: () => navigate({ to: "/seguros" }),
-      onError: (error) => {
-        const message =
-          isAxiosError(error) && error.response?.status === 409
-            ? "Ya existe una cuenta con este correo"
-            : "No se pudo crear la cuenta. Intentá de nuevo";
-        toast.error(message);
+    mutation.mutate(
+      { ...values, invite_token: token },
+      {
+        onSuccess: () => navigate({ to: "/seguros" }),
+        onError: (error) => toast.error(registerErrorMessage(error)),
       },
-    });
+    );
   }
 
   return (
@@ -68,7 +93,12 @@ export function RegisterForm(): React.JSX.Element {
             <FormItem>
               <FormLabel>Correo electrónico</FormLabel>
               <FormControl>
-                <Input type="email" autoComplete="email" {...field} />
+                <Input
+                  type="email"
+                  autoComplete="email"
+                  readOnly={invitedEmail !== null}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

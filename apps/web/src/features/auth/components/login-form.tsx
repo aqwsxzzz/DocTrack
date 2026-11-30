@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { rateLimitMessage } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,7 +34,8 @@ export function LoginForm(): React.JSX.Element {
   function onSubmit(values: LoginValues): void {
     mutation.mutate(values, {
       onSuccess: () => navigate({ to: "/seguros" }),
-      onError: () => toast.error("Correo o contraseña incorrectos"),
+      onError: (error) =>
+        toast.error(rateLimitMessage(error) ?? "Correo o contraseña incorrectos"),
     });
   }
 

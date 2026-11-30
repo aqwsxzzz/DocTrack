@@ -1,11 +1,22 @@
+import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database import Base
+
+
+class AccessLevel(str, enum.Enum):
+    """What a member may do on a wired client. Delete stays admin-only."""
+
+    read = "read"  # view + download
+    edit = "edit"  # also create / update records and upload files
+
+    def allows(self, need: AccessLevel) -> bool:
+        return need is AccessLevel.read or self is AccessLevel.edit
 
 
 class Client(Base):
@@ -33,6 +44,12 @@ class UserClient(Base):
     )
     client_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("clients.id", ondelete="CASCADE"), primary_key=True
+    )
+    access_level: Mapped[AccessLevel] = mapped_column(
+        Enum(AccessLevel, name="access_level", native_enum=False),
+        default=AccessLevel.read,
+        server_default=AccessLevel.read.value,
+        nullable=False,
     )
     granted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

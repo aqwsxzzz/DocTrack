@@ -14,6 +14,7 @@ export interface LoginRequest {
 }
 
 export interface RegisterRequest {
+  invite_token: string;
   email: string;
   password: string;
   full_name: string;

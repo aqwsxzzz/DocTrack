@@ -7,6 +7,7 @@ from .models import Role
 
 
 class RegisterRequest(BaseModel):
+    invite_token: str = Field(min_length=1, max_length=128)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=1, max_length=255)

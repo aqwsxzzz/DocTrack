@@ -2,8 +2,10 @@ import { toast } from "sonner";
 import {
   useMembersQuery,
   useRemoveMemberMutation,
+  useUpdateMemberLevelMutation,
   useUsersQuery,
 } from "../api/clients-queries";
+import type { AccessLevel } from "../types/clients-types";
 import { AddMemberControl } from "./add-member-control";
 import { MembersList } from "./members-list";
 
@@ -15,6 +17,7 @@ export function ClientMembers({ clientId }: ClientMembersProps): React.JSX.Eleme
   const membersQuery = useMembersQuery(clientId);
   const usersQuery = useUsersQuery();
   const removeMutation = useRemoveMemberMutation(clientId);
+  const levelMutation = useUpdateMemberLevelMutation(clientId);
 
   if (membersQuery.isPending || usersQuery.isPending) {
     return <p className="text-sm text-muted-foreground">Cargando…</p>;
@@ -37,13 +40,24 @@ export function ClientMembers({ clientId }: ClientMembersProps): React.JSX.Eleme
     });
   }
 
+  function handleLevelChange(userId: string, accessLevel: AccessLevel): void {
+    levelMutation.mutate(
+      { userId, accessLevel },
+      {
+        onSuccess: () => toast.success("Nivel de acceso actualizado"),
+        onError: () => toast.error("No se pudo cambiar el nivel de acceso"),
+      },
+    );
+  }
+
   return (
     <div className="space-y-4">
       <AddMemberControl clientId={clientId} candidates={candidates} />
       <MembersList
         members={membersQuery.data}
         onRemove={handleRemove}
-        pendingRemoval={removeMutation.isPending}
+        onLevelChange={handleLevelChange}
+        pending={removeMutation.isPending || levelMutation.isPending}
       />
     </div>
   );

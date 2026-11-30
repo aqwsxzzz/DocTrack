@@ -19,12 +19,20 @@ export function AppHeader(): React.JSX.Element {
           DocTrack
         </Link>
         {user?.role === "admin" && (
-          <Link
-            to="/admin/clients"
-            className="text-sm text-muted-foreground [&.active]:text-foreground"
-          >
-            Clientes
-          </Link>
+          <>
+            <Link
+              to="/admin/clients"
+              className="text-sm text-muted-foreground [&.active]:text-foreground"
+            >
+              Clientes
+            </Link>
+            <Link
+              to="/admin/invites"
+              className="text-sm text-muted-foreground [&.active]:text-foreground"
+            >
+              Invitaciones
+            </Link>
+          </>
         )}
       </nav>
       <div className="flex items-center gap-4">

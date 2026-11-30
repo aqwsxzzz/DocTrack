@@ -14,6 +14,7 @@ import {
   listMembers,
   listUsers,
   removeMember,
+  updateMemberLevel,
 } from "./clients-api";
 import type {
   AssignableUser,
@@ -22,6 +23,8 @@ import type {
   ClientListParams,
   ClientListResponse,
   ClientMember,
+  ClientWithAccess,
+  MemberGrant,
 } from "../types/clients-types";
 
 export const clientKeys = {
@@ -41,11 +44,27 @@ export function useClientsQuery(
   });
 }
 
-export function useClientQuery(id: string): UseQueryResult<Client, Error> {
+export function useClientQuery(
+  id: string,
+): UseQueryResult<ClientWithAccess, Error> {
   return useQuery({
     queryKey: clientKeys.detail(id),
     queryFn: () => getClient(id),
+    enabled: Boolean(id),
   });
+}
+
+/** Clients the caller may create/edit records for (pickers, create buttons). */
+export function useEditableClientsQuery(): UseQueryResult<
+  ClientListResponse,
+  Error
+> {
+  return useClientsQuery({ limit: 100, offset: 0, search: "", access: "edit" });
+}
+
+/** True once the caller is known to have `edit` on this client ("" = not yet known). */
+export function useCanEditClient(clientId: string): boolean {
+  return useClientQuery(clientId).data?.access_level === "edit";
 }
 
 export function useUsersQuery(): UseQueryResult<AssignableUser[], Error> {
@@ -83,10 +102,21 @@ export function useDeleteClientMutation(): UseMutationResult<void, Error, string
 
 export function useAddMemberMutation(
   clientId: string,
-): UseMutationResult<ClientMember[], Error, string> {
+): UseMutationResult<ClientMember[], Error, MemberGrant> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (userId: string) => addMember(clientId, userId),
+    mutationFn: (grant: MemberGrant) => addMember(clientId, grant),
+    onSuccess: (members) =>
+      queryClient.setQueryData(clientKeys.members(clientId), members),
+  });
+}
+
+export function useUpdateMemberLevelMutation(
+  clientId: string,
+): UseMutationResult<ClientMember[], Error, MemberGrant> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (grant: MemberGrant) => updateMemberLevel(clientId, grant),
     onSuccess: (members) =>
       queryClient.setQueryData(clientKeys.members(clientId), members),
   });

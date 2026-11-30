@@ -25,6 +25,11 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
+    # Behind a reverse proxy (Render): take the client IP from X-Forwarded-For.
+    behind_proxy: bool = False
+    # Auth rate limiting (login / sign-up / invite check / password change).
+    rate_limit_enabled: bool = True
+
     # Admin account seeded on startup (idempotent). Override via env in production.
     admin_email: str = "jbarretolarrosa@gmail.com"
     admin_password: str = "123456789"

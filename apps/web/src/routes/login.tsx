@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import {
   Card,
   CardContent,
@@ -32,10 +32,7 @@ function LoginPage() {
         </CardContent>
         <CardFooter className="justify-center">
           <p className="text-sm text-muted-foreground">
-            ¿No tenés cuenta?{" "}
-            <Link to="/register" className="font-medium text-foreground underline">
-              Crear una
-            </Link>
+            ¿No tenés cuenta? Pedí una invitación al administrador.
           </p>
         </CardFooter>
       </Card>

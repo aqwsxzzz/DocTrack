@@ -2,7 +2,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { SectionTabs } from "@/components/section-tabs";
 import { useAuthStore } from "@/features/auth/store/auth-store";
-import { useClientsQuery } from "@/features/clients/api/clients-queries";
+import {
+  useClientsQuery,
+  useEditableClientsQuery,
+} from "@/features/clients/api/clients-queries";
 import { useAllSegurosQuery, useDeleteSeguroMutation } from "../api/library-queries";
 import type { Seguro, SeguroFilters } from "../types/library-types";
 import { CreateSeguroDialog } from "./create-seguro-dialog";
@@ -15,6 +18,7 @@ export function SegurosBrowser(): React.JSX.Element {
   const query = useAllSegurosQuery(filters);
   const deleteMutation = useDeleteSeguroMutation();
   const clientsQuery = useClientsQuery({ limit: 100, offset: 0, search: "" });
+  const canCreate = (useEditableClientsQuery().data?.items.length ?? 0) > 0;
 
   function handleDelete(seguro: Seguro): void {
     deleteMutation.mutate(seguro.id, {
@@ -27,7 +31,7 @@ export function SegurosBrowser(): React.JSX.Element {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <SectionTabs />
-        <CreateSeguroDialog />
+        {canCreate && <CreateSeguroDialog />}
       </div>
       <SegurosFilters
         filters={filters}

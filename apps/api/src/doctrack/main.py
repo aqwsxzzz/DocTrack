@@ -8,9 +8,10 @@ from .auth.router import router as auth_router
 from .auth.seed import seed_admin
 from .client.router import router as client_router
 from .config import settings
+from .database import AsyncSessionLocal
+from .invite.router import router as invite_router
 from .library.router import router as library_router
 from .vault.router import router as vault_router
-from .database import AsyncSessionLocal
 
 
 @asynccontextmanager
@@ -32,6 +33,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(client_router)
+app.include_router(invite_router)
 app.include_router(library_router)
 app.include_router(vault_router)
 

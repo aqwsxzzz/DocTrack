@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useCanEditClient } from "@/features/clients/api/clients-queries";
 import { formatDate } from "@/lib/format";
 import { useSeguroQuery } from "../api/library-queries";
 import {
@@ -20,6 +21,7 @@ export function SeguroDetail({
   seguroId: string;
 }): React.JSX.Element {
   const query = useSeguroQuery(seguroId);
+  const canEdit = useCanEditClient(query.data?.client_id ?? "");
 
   if (query.isPending) {
     return <p className="text-sm text-muted-foreground">Cargando…</p>;
@@ -41,11 +43,11 @@ export function SeguroDetail({
           <CardTitle>
             {seguro.insurance_type} · {seguro.numero_poliza}
           </CardTitle>
-          <EditSeguroDialog seguro={seguro} />
+          {canEdit && <EditSeguroDialog seguro={seguro} />}
         </CardHeader>
         <CardContent className="space-y-8">
           <SeguroFacts seguro={seguro} />
-          <SeguroDocuments seguroId={seguroId} />
+          <SeguroDocuments seguroId={seguroId} canEdit={canEdit} />
         </CardContent>
       </Card>
     </div>

@@ -9,7 +9,7 @@ from ..config import settings
 from ..database import get_db
 from ..storage import StorageBackend, get_storage
 from . import documents_service
-from .dependencies import accessible_document, accessible_seguro
+from .dependencies import accessible_document, accessible_seguro, editable_seguro
 from .models import DocKind, Seguro, SeguroDocument
 from .schemas import DownloadResponse, SeguroDocumentListResponse, SeguroDocumentOut
 
@@ -24,7 +24,7 @@ MAX_FILE_BYTES = 25 * 1024 * 1024
     status_code=status.HTTP_201_CREATED,
 )
 async def upload_document(
-    seguro: Seguro = Depends(accessible_seguro),
+    seguro: Seguro = Depends(editable_seguro),
     title: str = Form(..., min_length=1, max_length=255),
     doc_kind: DocKind = Form(...),
     file: UploadFile = File(...),

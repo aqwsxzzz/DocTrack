@@ -5,10 +5,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.dependencies import get_current_user, require_admin
 from ..auth.models import User
+from ..client.access import require_client_access
+from ..client.models import AccessLevel
 from ..database import get_db
 from ..storage import StorageBackend, get_storage
 from . import service
-from .dependencies import accessible_seguro, require_client_access
+from .dependencies import accessible_seguro, editable_seguro
 from .documents import router as documents_router
 from .models import InsuranceType, Seguro, SeguroEstado
 from .schemas import SeguroCreate, SeguroListResponse, SeguroOut, SeguroUpdate
@@ -51,7 +53,7 @@ async def create_seguro(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> SeguroOut:
-    await require_client_access(client_id, current_user, db)
+    await require_client_access(client_id, current_user, db, AccessLevel.edit)
     return await service.create_seguro(
         db, client_id=client_id, created_by=current_user.id, data=data
     )
@@ -92,7 +94,7 @@ async def get_seguro(
 @router.patch("/seguros/{seguro_id}", response_model=SeguroOut)
 async def update_seguro(
     data: SeguroUpdate,
-    seguro: Seguro = Depends(accessible_seguro),
+    seguro: Seguro = Depends(editable_seguro),
     db: AsyncSession = Depends(get_db),
 ) -> SeguroOut:
     try:

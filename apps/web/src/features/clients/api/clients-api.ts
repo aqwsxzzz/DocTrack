@@ -2,10 +2,12 @@ import { apiClient } from "@/lib/api-client";
 import type {
   AssignableUser,
   Client,
+  ClientWithAccess,
   ClientCreate,
   ClientListParams,
   ClientListResponse,
   ClientMember,
+  MemberGrant,
 } from "../types/clients-types";
 
 export async function listClients(
@@ -16,6 +18,7 @@ export async function listClients(
       limit: params.limit,
       offset: params.offset,
       search: params.search || undefined,
+      access: params.access,
     },
   });
   return response.data;
@@ -26,8 +29,8 @@ export async function createClient(data: ClientCreate): Promise<Client> {
   return response.data;
 }
 
-export async function getClient(clientId: string): Promise<Client> {
-  const response = await apiClient.get<Client>(`/clients/${clientId}`);
+export async function getClient(clientId: string): Promise<ClientWithAccess> {
+  const response = await apiClient.get<ClientWithAccess>(`/clients/${clientId}`);
   return response.data;
 }
 
@@ -44,11 +47,22 @@ export async function listMembers(clientId: string): Promise<ClientMember[]> {
 
 export async function addMember(
   clientId: string,
-  userId: string,
+  grant: MemberGrant,
 ): Promise<ClientMember[]> {
   const response = await apiClient.post<ClientMember[]>(
     `/clients/${clientId}/members`,
-    { user_id: userId },
+    { user_id: grant.userId, access_level: grant.accessLevel },
+  );
+  return response.data;
+}
+
+export async function updateMemberLevel(
+  clientId: string,
+  grant: MemberGrant,
+): Promise<ClientMember[]> {
+  const response = await apiClient.patch<ClientMember[]>(
+    `/clients/${clientId}/members/${grant.userId}`,
+    { access_level: grant.accessLevel },
   );
   return response.data;
 }

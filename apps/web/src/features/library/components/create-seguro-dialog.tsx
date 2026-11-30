@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useClientsQuery } from "@/features/clients/api/clients-queries";
+import { useEditableClientsQuery } from "@/features/clients/api/clients-queries";
 import { useCreateSeguroMutation } from "../api/library-queries";
 import { emptySeguroForm, formToInput } from "./seguro-form";
 import { SeguroFields } from "./seguro-form-fields";
@@ -30,7 +30,7 @@ export function CreateSeguroDialog({
   const [open, setOpen] = useState(false);
   const [selectedClient, setSelectedClient] = useState(clientId ?? "");
   const [form, setForm] = useState(emptySeguroForm);
-  const clientsQuery = useClientsQuery({ limit: 100, offset: 0, search: "" });
+  const clientsQuery = useEditableClientsQuery();
   const mutation = useCreateSeguroMutation();
 
   function handleSubmit(): void {

@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { toast } from "sonner";
+import { rateLimitMessage } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -49,7 +50,8 @@ export function ChangePasswordForm(): React.JSX.Element {
           toast.success("Contraseña actualizada");
           form.reset();
         },
-        onError: () => toast.error("La contraseña actual es incorrecta"),
+        onError: (error) =>
+          toast.error(rateLimitMessage(error) ?? "La contraseña actual es incorrecta"),
       },
     );
   }

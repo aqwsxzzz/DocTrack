@@ -9,7 +9,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAddMemberMutation } from "../api/clients-queries";
-import type { AssignableUser } from "../types/clients-types";
+import type { AccessLevel, AssignableUser } from "../types/clients-types";
+import { AccessLevelSelect } from "./access-level-select";
 
 interface AddMemberControlProps {
   clientId: string;
@@ -21,13 +22,14 @@ export function AddMemberControl({
   candidates,
 }: AddMemberControlProps): React.JSX.Element {
   const [userId, setUserId] = useState("");
+  const [accessLevel, setAccessLevel] = useState<AccessLevel>("read");
   const mutation = useAddMemberMutation(clientId);
 
   function handleAdd(): void {
     if (!userId) {
       return;
     }
-    mutation.mutate(userId, {
+    mutation.mutate({ userId, accessLevel }, {
       onSuccess: () => {
         toast.success("Miembro agregado");
         setUserId("");
@@ -58,6 +60,7 @@ export function AddMemberControl({
           ))}
         </SelectContent>
       </Select>
+      <AccessLevelSelect value={accessLevel} onChange={setAccessLevel} />
       <Button onClick={handleAdd} disabled={!userId || mutation.isPending}>
         Agregar
       </Button>

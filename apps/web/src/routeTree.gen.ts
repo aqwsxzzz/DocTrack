@@ -19,6 +19,7 @@ import { Route as AuthenticatedSegurosIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedBovedaIndexRouteImport } from './routes/_authenticated/boveda/index'
 import { Route as AuthenticatedSegurosSeguroIdRouteImport } from './routes/_authenticated/seguros/$seguroId'
 import { Route as AuthenticatedBovedaOriginalIdRouteImport } from './routes/_authenticated/boveda/$originalId'
+import { Route as AuthenticatedAdminInvitesRouteImport } from './routes/_authenticated/admin/invites'
 import { Route as AuthenticatedAdminClientsIndexRouteImport } from './routes/_authenticated/admin/clients/index'
 import { Route as AuthenticatedAdminClientsClientIdRouteImport } from './routes/_authenticated/admin/clients/$clientId'
 
@@ -75,6 +76,12 @@ const AuthenticatedBovedaOriginalIdRoute =
     path: '/boveda/$originalId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAdminInvitesRoute =
+  AuthenticatedAdminInvitesRouteImport.update({
+    id: '/invites',
+    path: '/invites',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminClientsIndexRoute =
   AuthenticatedAdminClientsIndexRouteImport.update({
     id: '/clients/',
@@ -94,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/admin/invites': typeof AuthenticatedAdminInvitesRoute
   '/boveda/$originalId': typeof AuthenticatedBovedaOriginalIdRoute
   '/seguros/$seguroId': typeof AuthenticatedSegurosSeguroIdRoute
   '/boveda/': typeof AuthenticatedBovedaIndexRoute
@@ -107,6 +115,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/admin/invites': typeof AuthenticatedAdminInvitesRoute
   '/boveda/$originalId': typeof AuthenticatedBovedaOriginalIdRoute
   '/seguros/$seguroId': typeof AuthenticatedSegurosSeguroIdRoute
   '/boveda': typeof AuthenticatedBovedaIndexRoute
@@ -122,6 +131,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/_authenticated/admin/invites': typeof AuthenticatedAdminInvitesRoute
   '/_authenticated/boveda/$originalId': typeof AuthenticatedBovedaOriginalIdRoute
   '/_authenticated/seguros/$seguroId': typeof AuthenticatedSegurosSeguroIdRoute
   '/_authenticated/boveda/': typeof AuthenticatedBovedaIndexRoute
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/account'
     | '/admin'
+    | '/admin/invites'
     | '/boveda/$originalId'
     | '/seguros/$seguroId'
     | '/boveda/'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/account'
     | '/admin'
+    | '/admin/invites'
     | '/boveda/$originalId'
     | '/seguros/$seguroId'
     | '/boveda'
@@ -164,6 +176,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/_authenticated/account'
     | '/_authenticated/admin'
+    | '/_authenticated/admin/invites'
     | '/_authenticated/boveda/$originalId'
     | '/_authenticated/seguros/$seguroId'
     | '/_authenticated/boveda/'
@@ -251,6 +264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBovedaOriginalIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/admin/invites': {
+      id: '/_authenticated/admin/invites'
+      path: '/invites'
+      fullPath: '/admin/invites'
+      preLoaderRoute: typeof AuthenticatedAdminInvitesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/clients/': {
       id: '/_authenticated/admin/clients/'
       path: '/clients'
@@ -269,11 +289,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminInvitesRoute: typeof AuthenticatedAdminInvitesRoute
   AuthenticatedAdminClientsClientIdRoute: typeof AuthenticatedAdminClientsClientIdRoute
   AuthenticatedAdminClientsIndexRoute: typeof AuthenticatedAdminClientsIndexRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminInvitesRoute: AuthenticatedAdminInvitesRoute,
   AuthenticatedAdminClientsClientIdRoute:
     AuthenticatedAdminClientsClientIdRoute,
   AuthenticatedAdminClientsIndexRoute: AuthenticatedAdminClientsIndexRoute,

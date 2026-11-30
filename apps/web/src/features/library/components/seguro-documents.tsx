@@ -11,8 +11,10 @@ import { DocumentsTable } from "./documents-table";
 
 export function SeguroDocuments({
   seguroId,
+  canEdit,
 }: {
   seguroId: string;
+  canEdit: boolean;
 }): React.JSX.Element {
   const isAdmin = useAuthStore((state) => state.user?.role === "admin");
   const query = useSeguroDocumentsQuery(seguroId);
@@ -37,7 +39,7 @@ export function SeguroDocuments({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Documentos</h3>
-        <AddDocumentDialog seguroId={seguroId} />
+        {canEdit && <AddDocumentDialog seguroId={seguroId} />}
       </div>
       {query.isPending ? (
         <p className="text-sm text-muted-foreground">Cargando…</p>
