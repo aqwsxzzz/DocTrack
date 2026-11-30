@@ -26,6 +26,12 @@ is a backup.
 - **Access comes only from the `UserClient` link table.** Referencing a client in
   any other role (e.g. as an original document's external owner) grants no access.
 - The **admin** sees all clients implicitly, not through the link table.
+- Each `UserClient` link carries an **access level**: `read` (view + download) or
+  `edit` (also create/update seguros, documents, originals, custody). Delete and
+  user/client management stay admin-only.
+- **No public sign-up.** Accounts are created only through an admin-issued
+  **invite link** (single-use, expiring, revocable) that also pre-sets the new
+  user's clients and levels.
 
 ---
 
@@ -34,7 +40,12 @@ is a backup.
 ```
 User            id, email, password_hash, role (admin | member), full_name
 Client          id, name (required), notes
-UserClient      user_id, client_id, granted_at, granted_by   ← the ONLY source of access
+UserClient      user_id, client_id, access_level (read | edit),
+                granted_at, granted_by                      ← the ONLY source of access
+Invite          id, token_hash (sha256, unique), email?, label?,
+                created_by, created_at, expires_at,
+                used_at?, used_by?, revoked_at?
+InviteGrant     invite_id, client_id, access_level           ← applied as UserClient on sign-up
 
 ── Feature 1: Library (seguros) ──
 Seguro                  ← typed insurance record; the filter target (1 per póliza)
@@ -102,30 +113,42 @@ per-type schema in code, **no migration**.
 > (created/held by various members). No FK between them — different owners and
 > lifecycles. An optional link may be added later if navigation between them is needed.
 
-## Custody semantics (Feature 2)
+## Fianza lifecycle (Feature 2)
 
+`OriginalDocument.stage` moves **forward only** (skipping allowed) through:
+Recibida de la aseguradora → Entregada al licitante → Vigente → Recuperada →
+Devuelta a la aseguradora. Each step is an append-only `OriginalStageEvent`
+(stage, occurred_at, recorded_by, performed_by user **or** label, note, optional file).
+*Entregada* requires who delivered it; its file is the **receipt scan**, and it opens the
+custody ledger with the receipt holder (defaults to the deliverer). Stored enum values
+are the Python **names** (`recibida`, …), as for every enum here.
+
+## Custody semantics (Feature 2) — the delivery receipt
+
+- Custody tracks **who holds the delivery receipt**, not the bond (the obligee keeps the
+  bond until it is recovered).
 - `CustodyEvent` is an **append-only ledger** — events are added, never edited or
   deleted (deletion is admin-only, and avoided for records).
 - **Current holder = the most recent event** by `occurred_at`.
 - A holder is **either** an app user (`holder_user_id`) **or** a free label
-  (`holder_label`) such as "Devuelto" when the original returns to its external owner.
+  (`holder_label`), e.g. a contractor employee without an account.
 - The FE shows the current holder by default and can expand the full timeline.
 
 ---
 
 ## Roles & permissions
 
-| Action                          | Admin | Member |
-|---------------------------------|:-----:|:------:|
-| Full access to all clients      |  ✔    |   —    |
-| Download library docs           |  ✔    |  ✔ (wired clients) |
-| Upload library docs             |  ✔    |  ✔ (wired clients) |
-| Create / edit custody records   |  ✔    |  ✔ (wired clients) |
-| Delete anything                 |  ✔    |   —    |
-| Manage users & client wiring    |  ✔    |   —    |
+| Action                          | Admin | Member (read) | Member (edit) |
+|---------------------------------|:-----:|:-------------:|:-------------:|
+| Full access to all clients      |  ✔    |   —           |   —           |
+| View / download (wired clients) |  ✔    |   ✔           |   ✔           |
+| Create / edit seguros & docs    |  ✔    |   —           |   ✔           |
+| Create originals / add custody  |  ✔    |   —           |   ✔           |
+| Delete anything                 |  ✔    |   —           |   —           |
+| Invite users, manage wiring     |  ✔    |   —           |   —           |
 
-Members self-register; the admin wires them to the clients they may access
-(via an admin panel) and/or via invite tokens.
+Members join only through an admin invite link; the invite pre-sets their clients
+and levels. The admin can change levels or wiring later from the client page.
 
 ---
 

@@ -4,6 +4,7 @@
 
 - **Current status & next steps:** [docs/project-status.md](docs/project-status.md)
 - **Domain model (source of truth):** [docs/domain-model.md](docs/domain-model.md)
+- **Deploying (Render, not done yet):** [docs/deploy.md](docs/deploy.md) + `render.yaml`
 
 Read both before starting work. There are open decisions awaiting answers in
 project-status.md before Slice 1 (auth) can be built.

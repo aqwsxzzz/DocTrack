@@ -148,5 +148,65 @@ cross-client "see all" list, and added seguro editing.
 
 - ~~Storage provider~~ — chosen: **Cloudinary** (authenticated raw assets). Creds in
   gitignored `apps/api/.env` (`CLOUDINARY_*`).
-- Hosting for app + Postgres (Neon / Render / Fly / Supabase — free tiers).
+- Hosting: **Render Blueprint ready, not deployed** — follow [deploy.md](deploy.md) when it's time.
+- **Custom domain + Cloudflare (decided 2026-11-30: wait).** No domain until the app proves
+  useful. Then: buy a domain, add it to Cloudflare (free plan), CNAME to the Render
+  `onrender.com` host ("DNS only" until Render issues the cert, then Proxied, SSL "Full",
+  no AAAA). The `onrender.com` address can't be proxied, and stays reachable directly, so
+  keep app-level rate limiting on auth regardless.
+- **Auth rate limiting ✅ built (2026-11-30)** — `doctrack/ratelimit.py`, in-memory per process
+  (fine for one Render instance). Login: 8 failures/15 min per account, 20/15 min per IP;
+  sign-up 10/h per IP; invite check 30/15 min per IP; password change 8 failures/15 min per
+  user. 429 + `Retry-After`. **On Render set `BEHIND_PROXY=true`** or every user shares the
+  proxy's IP.
 - Library polish: signed-URL TTL is 300s; no inline preview/thumbnails yet.
+
+## Next up (planned 2026-11-30)
+
+Two pieces of work, in this order.
+
+### 1. Access control — invite-only accounts + per-client levels ✅ built (2026-11-30)
+
+> Built on `feat/invite-access`. Migration `0008`. BE verified e2e (31 checks: invite
+> create/preview/redeem/reuse/revoke, email lock, read vs edit on seguros, documents,
+> originals, custody, level change). FE lint/build clean; invites page, link panel and
+> member level selects checked in the browser.
+
+- **Remove public sign-up.** `/auth/register` requires a valid invite token.
+- **Invites:** admin creates one in the admin panel → single-use link
+  (`/register?token=…`), expires in 7 days, stored as a sha256 hash, revocable.
+  Optional email (locks the sign-up to it) and label (who it's for).
+- **Grants upfront:** the invite carries clients + level (`read` | `edit`); on
+  sign-up they become `UserClient` rows in the same transaction.
+- **Levels on `UserClient`:** `read` = view/download; `edit` = also create/update
+  seguros, documents, originals, custody. Existing links migrate to `edit` (keeps
+  today's behavior). Admin can change a member's level on the client page.
+- FE hides create/edit actions where the user only has `read`.
+
+### 2. Bóveda rework — fianza lifecycle ✅ built (2026-11-30)
+
+> Migration `0009` (`original_documents.stage` + append-only `original_stage_events`,
+> existing originals backfilled at *Recibida*). Stages move forward only (skips allowed),
+> dated in order and never in the future. `POST /originals/{id}/stages` (multipart, optional
+> file), `GET .../stages`, `GET .../stages/{event_id}/download`; `GET /originals?stage=`.
+> Initial holder removed from create — custody now tracks the receipt from delivery on.
+> BE verified e2e (23 checks); FE checked in the browser. Receipt upload → signed download
+> (bytes match) → delete-with-original verified against real Cloudinary (2026-11-30).
+> Local note: AVG's HTTPS scanning breaks TLS from the API container to Cloudinary —
+> needs an AVG exception for `api.cloudinary.com` / `res.cloudinary.com`.
+
+Model each fianza original around its real lifecycle:
+
+1. **Recibida de la aseguradora** — original in our hands.
+2. **Entregada al licitante** (obligee) — receipt issued; receipt scan uploaded;
+   record **who delivered** and **who keeps the receipt** (defaults to the deliverer).
+3. **Vigente** — obligee keeps the bond; we keep the receipt.
+4. **Recuperada** — contract over; receipt used to get the bond back.
+5. **Devuelta a la aseguradora** — closed.
+
+- Each stage change is logged (date, who recorded it, optional file, note).
+- Receipt holder = app user **or** free-text name (e.g. a contractor employee
+  without an account, or "Constructora X"). Holder changes are the exception,
+  kept in the existing append-only custody ledger, now pointed at the receipt.
+- **Later:** expiry alerts — e.g. contract end date passed while still *Vigente*
+  → bond not yet recovered.

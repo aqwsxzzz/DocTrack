@@ -28,4 +28,5 @@ ENV PATH="/app/.venv/bin:$PATH" \
     UV_CACHE_DIR=/tmp/uv-cache
 USER app
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn doctrack.main:app --host 0.0.0.0 --port 8000"]
+# Render routes to $PORT (default 10000); locally it falls back to 8000.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn doctrack.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
