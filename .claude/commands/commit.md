@@ -3,7 +3,7 @@ Start the commit workflow immediately.
 User intent: $ARGUMENTS
 
 ## Branch Step (run first if applicable)
-- If user intent starts with `new-branch`, or the current branch is `main`/`master`/`development`, or the user states they are on the wrong branch:
+- If user intent starts with `new-branch`, or the current branch is `main`/`master`, or the user states they are on the wrong branch:
   1. Infer the correct branch name from the intent and the changed files using the Branch Naming Rules below.
   2. Run `git switch -c "<branch-name>"` before any staging or committing.
   3. Confirm the new branch is active before proceeding.
@@ -14,7 +14,7 @@ User intent: $ARGUMENTS
 - Allowed types (match the commit type): `feat`, `fix`, `refactor`, `chore`, `docs`, `style`, `perf`, `build`, `ci`, `test`
 - Description: lowercase, kebab-case, max 5 words, no special characters
 - Examples: `feat/add-expense-filter`, `fix/auth-token-refresh`, `chore/update-dependencies`
-- Always base new branches off `development` unless the user specifies otherwise.
+- Always base new branches off an up-to-date `main` (`git fetch origin` then `git switch -c <name> origin/main`) unless the user specifies otherwise. There is no `development` branch in this project's flow.
 - Never branch directly off an existing feature branch unless explicitly requested.
 
 ## Commit Execution Rules

@@ -2,46 +2,35 @@ Create a pull request.
 
 User intent: $ARGUMENTS
 
-## Mode Selection
-- If user intent contains `--main` or `--master`, run in **release mode**:
-  - Head branch: `development`
-  - Base branch: `main`
-  - Remove `--main`/`--master` from the final PR title/body text
-- Otherwise run in **development mode**:
-  - Head branch: current checked-out branch
-  - Base branch: `development`
+## Workflow
+Solo project: there is no `development` branch in the flow. A branch is worked and tested
+on its own, then merged straight into `main`.
+- Head branch: current checked-out branch
+- Base branch: `main` (unless the user explicitly names another base)
 
 ## Target Rules
-- Development mode: never open a PR from `main`, `master`, or `development` to `development`; if currently on one of these, ask for one concise clarification before proceeding.
-- Release mode: always create PR from `development` to `main` unless user explicitly overrides.
+- Never open a PR from `main` or `master`; if currently on one of these, ask for one concise clarification before proceeding.
 
 ## PR Execution Rules
 1. Run `git status --short --branch` and confirm there are no merge conflicts.
-2. Resolve head/base branches from Mode Selection.
-3. If release mode:
-   - Capture current branch name so it can be restored after sync.
-   - Run `git switch development && git pull --ff-only origin development`.
-   - Run `git switch main && git pull --ff-only origin main`.
-   - Return to previous branch unless it is `development` or `main`.
-4. Verify head branch is pushed to origin; if not, push with upstream first.
-5. Compare head against base and summarize changes (commits/files) for PR context.
-6. If release mode, generate PR title/body only from the real `main...development` diff after pulls.
-7. Propose up to 3 PR titles if intent is ambiguous; otherwise use the best clear title.
-8. Build a concise PR body with:
+2. Run `git fetch origin` so the comparison with `origin/main` is current.
+3. Verify head branch is pushed to origin; if not, push with upstream first.
+4. Compare head against `origin/main` (`git log origin/main..HEAD`, `git diff --stat origin/main...HEAD`) and summarize changes (commits/files) for PR context.
+5. Propose up to 3 PR titles if intent is ambiguous; otherwise use the best clear title.
+6. Build a concise PR body with:
    - Summary
    - What changed
    - Validation performed (list only validation type + status: Passed/Failed — no logs or stack traces)
    - Risks/notes
    - Out-of-scope changes explained if any
-9. Create the PR:
+7. Create the PR against `main`:
    - Default: ready PR
    - If user intent includes `draft`: create as draft
 
 ## Safety Rules
 - If there are uncommitted changes that would affect PR accuracy, ask one concise clarification question.
-- Development mode: if `development` does not exist on remote, ask one concise clarification before proceeding.
-- Release mode: if `main` or `development` does not exist on remote, ask before proceeding.
-- Release mode: if `git pull --ff-only` fails on either branch, stop and ask before creating the PR.
+- If `main` does not exist on remote, ask before proceeding.
+- Never merge the PR unless the user asks.
 
 ## Output
 - Base and head branches

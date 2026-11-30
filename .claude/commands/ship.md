@@ -48,17 +48,16 @@ git remote                            # empty = no remote configured
 
 ```bash
 git status --porcelain
-git branch -r | grep -E 'origin/(main|master|develop|development|dev)$'
 ```
 
-**main** branch: prefer `main` > `master`. **dev** branch: prefer `develop` > `development` > `dev`. The PR base is the dev branch if one exists, otherwise main.
+**main** branch: `main`. This project has no dev branch in its flow (solo project): the PR base is always `main`, even though an old `origin/development` branch may still exist.
 
 ### Detect the start — first match wins, in this order
 
 1. **Uncommitted changes** (`git status --porcelain` non-empty) → start at **commit**.
 2. Clean tree, **no PR** exists for the current branch, **commits ahead** of the base (`git log <base>..HEAD` non-empty) → start at **pr**.
 3. An **open, unmerged PR** exists for the current branch → start at **merge**.
-4. The current branch's PR is **already merged**, or you are on the **dev branch and it is ahead of main** → start at **release**.
+4. The current branch's PR is **already merged**, → start at **release**.
 5. Clean tree, no PR, nothing ahead of base → **done** — nothing to ship; say so and stop.
 
 This order is exhaustive and the conditions do not overlap once evaluated top-down.
@@ -87,7 +86,7 @@ Precondition: uncommitted changes exist; the current branch is **not** protected
 
 Precondition: changes committed, on a feature branch (not protected), commits ahead of the base, a remote exists, `gh` is authenticated.
 
-1. Determine the base branch — the dev branch if one exists, otherwise main.
+1. The base branch is always `main`.
 2. Review the whole branch: `git log <base>..HEAD --oneline`, `git diff <base>...HEAD --stat`.
 3. Push: `git push -u origin HEAD`.
 4. Create the PR. Pass the body via `--body-file` (or a stdin heredoc); pass the title as a single-quoted literal:
@@ -111,13 +110,13 @@ gh pr view --json number,title,isDraft,mergeable,reviewDecision,statusCheckRollu
 ```
 
 2. STOP and report — do not merge — if: `isDraft` is true, `mergeable` is `CONFLICTING`, CI is failing, or required reviews are missing.
-3. Confirm the merge method (squash is the default for feature → dev — one clean commit per PR).
-4. Merge and clean up: `gh pr merge <number> --squash --delete-branch`.
-5. Sync local: `git checkout <dev>` (or main if no dev), `git pull`.
+3. Confirm with the user before merging (this merges into `main`).
+4. Merge and clean up: `gh pr merge <number> --merge --delete-branch` — a merge commit, not `--squash`, so the conventional commits survive for changelog/version detection.
+5. Sync local: `git checkout main`, `git pull --ff-only`.
 
 ## Stage: release
 
-Precondition: a dev branch exists and is ahead of main; `gh` is authenticated. If there is no dev branch, the project merges features straight to main — skip the release PR and tag main directly after the feature merge (steps 1-3, then 6-7).
+Precondition: the feature PR is merged into `main`; `gh` is authenticated. This project merges features straight to main — skip the release PR and tag main directly (steps 1-3, then 6-7).
 
 1. **Version** — `git fetch --tags`; `git tag --sort=-v:refname | head -5`; `git log <latest-tag>..HEAD --oneline`. If there are **no commits since the last tag**, STOP — nothing to release. Suggest the next semver:
    - **1.x and above:** MAJOR for any `!` / `BREAKING CHANGE`, MINOR for any `feat`, else PATCH.
@@ -152,13 +151,13 @@ gh release create <version> --title '<version>' --notes-file <file>
 
 - NEVER commit to `main`/`master`/`dev`/`develop`/`development` directly — feature branch, or `hotfix/<desc>`.
 - NEVER `git add .` / `git add -A` — stage explicit files. Scan staged content for secrets, not just filenames.
-- NEVER target `main` for a feature PR when a dev branch exists.
+- ALWAYS target `main` for a feature PR — this project has no dev branch in its flow.
 - NEVER tag or create a GitHub release before the release PR is merged into main.
 - NEVER merge a PR that is a draft, has conflicts, has failing CI, or is missing required reviews — stop and report.
 - NEVER squash the release PR into main — use a merge commit so the feature history survives for future changelog/version detection.
 - NEVER interpolate a branch name, tag, version, or title containing shell metacharacters (`` ` ``, `$(`, `;`, `&&`, `|`) into a command — pass interpolated values as single-quoted literals, pass PR/release bodies via `--body-file`/stdin, and abort if such a value contains metacharacters.
 - ALWAYS use conventional commits, imperative mood, atomic per logical unit.
-- ALWAYS detect main/dev branches and the PR base automatically; apply 0.x semver rules for pre-1.0 projects.
+- ALWAYS use `main` as the PR base; apply 0.x semver rules for pre-1.0 projects.
 - ALWAYS confirm the release version, and confirm before any merge into `main`.
 - ALWAYS run stages in order — skip satisfied stages, never skip required ones; each stage re-verifies its precondition.
 - With no `$ARGUMENTS`, ask before advancing to each next stage; with a target set, confirm once upfront then run through (a merge into `main` still asks).
