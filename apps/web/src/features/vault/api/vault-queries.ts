@@ -7,20 +7,24 @@ import {
 } from "@tanstack/react-query";
 import {
   addCustody,
+  advanceStage,
   createOriginal,
   deleteOriginal,
   getOriginal,
   listAllOriginals,
   listCustody,
   listOriginals,
+  listStages,
 } from "./vault-api";
 import type {
   AddCustodyInput,
+  AdvanceStageInput,
   CreateOriginalInput,
   CustodyEvent,
   Original,
   OriginalFilters,
   OriginalListResponse,
+  StageEvent,
 } from "../types/vault-types";
 
 export const vaultKeys = {
@@ -28,6 +32,7 @@ export const vaultKeys = {
   allOriginals: (filters: OriginalFilters) => ["originals", "all", filters] as const,
   original: (originalId: string) => ["original", originalId] as const,
   custody: (originalId: string) => ["custody", originalId] as const,
+  stages: (originalId: string) => ["stages", originalId] as const,
 };
 
 export function useOriginalsQuery(
@@ -107,6 +112,30 @@ export function useAddCustodyMutation(
     onSuccess: (events) => {
       queryClient.setQueryData(vaultKeys.custody(originalId), events);
       queryClient.invalidateQueries({ queryKey: vaultKeys.original(originalId) });
+    },
+  });
+}
+
+export function useStagesQuery(
+  originalId: string,
+): UseQueryResult<StageEvent[], Error> {
+  return useQuery({
+    queryKey: vaultKeys.stages(originalId),
+    queryFn: () => listStages(originalId),
+  });
+}
+
+export function useAdvanceStageMutation(
+  originalId: string,
+): UseMutationResult<Original, Error, AdvanceStageInput> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AdvanceStageInput) => advanceStage(originalId, input),
+    onSuccess: (original) => {
+      queryClient.setQueryData(vaultKeys.original(originalId), original);
+      queryClient.invalidateQueries({ queryKey: vaultKeys.stages(originalId) });
+      queryClient.invalidateQueries({ queryKey: vaultKeys.custody(originalId) });
+      queryClient.invalidateQueries({ queryKey: ["originals"] });
     },
   });
 }

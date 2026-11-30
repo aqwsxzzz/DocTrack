@@ -12,6 +12,7 @@ from .database import AsyncSessionLocal
 from .invite.router import router as invite_router
 from .library.router import router as library_router
 from .vault.router import router as vault_router
+from .vault.stages import router as vault_stages_router
 
 
 @asynccontextmanager
@@ -36,6 +37,7 @@ app.include_router(client_router)
 app.include_router(invite_router)
 app.include_router(library_router)
 app.include_router(vault_router)
+app.include_router(vault_stages_router)
 
 
 @app.get("/health")

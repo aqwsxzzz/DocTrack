@@ -8,14 +8,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useCanEditClient } from "@/features/clients/api/clients-queries";
 import { formatDate } from "@/lib/format";
 import { getBackupUrl } from "@/features/vault/api/vault-api";
-import {
-  useCustodyQuery,
-  useOriginalQuery,
-} from "@/features/vault/api/vault-queries";
-import { AddCustodyForm } from "@/features/vault/components/add-custody-form";
-import { CustodyTimeline } from "@/features/vault/components/custody-timeline";
+import { useOriginalQuery } from "@/features/vault/api/vault-queries";
+import { OriginalStageCard } from "@/features/vault/components/original-stage-card";
+import { ReceiptCard } from "@/features/vault/components/receipt-card";
 
 export const Route = createFileRoute("/_authenticated/boveda/$originalId")({
   component: OriginalDetailPage,
@@ -32,7 +30,7 @@ async function downloadBackup(originalId: string): Promise<void> {
 function OriginalDetailPage() {
   const { originalId } = Route.useParams();
   const originalQuery = useOriginalQuery(originalId);
-  const custodyQuery = useCustodyQuery(originalId);
+  const canEdit = useCanEditClient(originalQuery.data?.client_id ?? "");
 
   if (originalQuery.isPending) {
     return <p className="text-sm text-muted-foreground">Cargando…</p>;
@@ -80,26 +78,10 @@ function OriginalDetailPage() {
           )}
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Custodia</CardTitle>
-          <CardDescription>
-            Tenedor actual: {original.current_holder ?? "Sin registro"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <AddCustodyForm originalId={originalId} />
-          {custodyQuery.isPending ? (
-            <p className="text-sm text-muted-foreground">Cargando…</p>
-          ) : custodyQuery.isError ? (
-            <p className="text-sm text-destructive">
-              No se pudo cargar la custodia.
-            </p>
-          ) : (
-            <CustodyTimeline events={custodyQuery.data} />
-          )}
-        </CardContent>
-      </Card>
+      <OriginalStageCard original={original} canEdit={canEdit} />
+      {original.stage !== "Recibida de la aseguradora" && (
+        <ReceiptCard original={original} canEdit={canEdit} />
+      )}
     </div>
   );
 }

@@ -19,14 +19,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useClientsQuery } from "@/features/clients/api/clients-queries";
+import {
+  useClientsQuery,
+  useEditableClientsQuery,
+} from "@/features/clients/api/clients-queries";
 import { useCreateOriginalMutation } from "../api/vault-queries";
 import {
   TENDER_TYPES,
-  type HolderSelection,
   type TenderType,
 } from "../types/vault-types";
-import { InitialHolderField } from "./initial-holder-field";
 
 const NO_OWNER = "__none__";
 
@@ -42,8 +43,8 @@ export function CreateOriginalDialog({
   const [description, setDescription] = useState("");
   const [ownerId, setOwnerId] = useState(NO_OWNER);
   const [expiration, setExpiration] = useState("");
-  const [holder, setHolder] = useState<HolderSelection | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const editableQuery = useEditableClientsQuery();
   const clientsQuery = useClientsQuery({ limit: 100, offset: 0, search: "" });
   const mutation = useCreateOriginalMutation();
 
@@ -67,7 +68,6 @@ export function CreateOriginalDialog({
           external_owner_id: ownerId === NO_OWNER ? null : ownerId,
           contract_expiration_date: expiration || null,
           file,
-          ...(holder ?? {}),
         },
       },
       {
@@ -77,7 +77,6 @@ export function CreateOriginalDialog({
           setTenderNumber("");
           setDescription("");
           setExpiration("");
-          setHolder(null);
           setFile(null);
         },
         onError: () => toast.error("No se pudo registrar el original"),
@@ -103,7 +102,7 @@ export function CreateOriginalDialog({
                   <SelectValue placeholder="Elegí un cliente" />
                 </SelectTrigger>
                 <SelectContent>
-                  {clientsQuery.data?.items.map((client) => (
+                  {editableQuery.data?.items.map((client) => (
                     <SelectItem key={client.id} value={client.id}>
                       {client.name}
                     </SelectItem>
@@ -162,10 +161,6 @@ export function CreateOriginalDialog({
               </SelectContent>
             </Select>
           </div>
-          <InitialHolderField
-            key={open ? "open" : "closed"}
-            onChange={setHolder}
-          />
           <div className="space-y-2">
             <Label htmlFor="expiration">Vencimiento del contrato</Label>
             <Input

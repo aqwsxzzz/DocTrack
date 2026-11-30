@@ -1,11 +1,14 @@
 import { apiClient } from "@/lib/api-client";
 import type {
   AddCustodyInput,
+  AdvanceStageInput,
   CreateOriginalInput,
   CustodyEvent,
   Original,
   OriginalFilters,
   OriginalListResponse,
+  PersonSelection,
+  StageEvent,
 } from "../types/vault-types";
 
 export async function listOriginals(
@@ -21,7 +24,10 @@ export async function listAllOriginals(
   filters: OriginalFilters,
 ): Promise<OriginalListResponse> {
   const response = await apiClient.get<OriginalListResponse>("/originals", {
-    params: { client_id: filters.client_id ?? undefined },
+    params: {
+      client_id: filters.client_id ?? undefined,
+      stage: filters.stage ?? undefined,
+    },
   });
   return response.data;
 }
@@ -39,12 +45,6 @@ export async function createOriginal(
   }
   if (input.contract_expiration_date) {
     form.append("contract_expiration_date", input.contract_expiration_date);
-  }
-  if (input.holder_user_id) {
-    form.append("holder_user_id", input.holder_user_id);
-  }
-  if (input.holder_label) {
-    form.append("holder_label", input.holder_label);
   }
   if (input.file) {
     form.append("file", input.file);
@@ -88,4 +88,60 @@ export async function addCustody(
     input,
   );
   return response.data;
+}
+
+export async function listStages(originalId: string): Promise<StageEvent[]> {
+  const response = await apiClient.get<StageEvent[]>(
+    `/originals/${originalId}/stages`,
+  );
+  return response.data;
+}
+
+function appendPerson(
+  form: FormData,
+  prefix: string,
+  person: PersonSelection | null,
+): void {
+  if (person === null) {
+    return;
+  }
+  if ("userId" in person) {
+    form.append(`${prefix}_user_id`, person.userId);
+  } else {
+    form.append(`${prefix}_label`, person.label);
+  }
+}
+
+export async function advanceStage(
+  originalId: string,
+  input: AdvanceStageInput,
+): Promise<Original> {
+  const form = new FormData();
+  form.append("stage", input.stage);
+  if (input.occurred_at) {
+    form.append("occurred_at", input.occurred_at);
+  }
+  appendPerson(form, "performed_by", input.performed_by);
+  appendPerson(form, "receipt_holder", input.receipt_holder);
+  if (input.note) {
+    form.append("note", input.note);
+  }
+  if (input.file) {
+    form.append("file", input.file);
+  }
+  const response = await apiClient.post<Original>(
+    `/originals/${originalId}/stages`,
+    form,
+  );
+  return response.data;
+}
+
+export async function getStageFileUrl(
+  originalId: string,
+  eventId: string,
+): Promise<string> {
+  const response = await apiClient.get<{ url: string }>(
+    `/originals/${originalId}/stages/${eventId}/download`,
+  );
+  return response.data.url;
 }

@@ -32,7 +32,8 @@ export function OriginalsTable({
           {showClient && <TableHead>Cliente</TableHead>}
           <TableHead>N.º</TableHead>
           <TableHead>Tipo</TableHead>
-          <TableHead>Tenedor actual</TableHead>
+          <TableHead>Etapa</TableHead>
+          <TableHead>Recibo lo tiene</TableHead>
           {onDelete && <TableHead className="text-right">Acciones</TableHead>}
         </TableRow>
       </TableHeader>
@@ -65,8 +66,9 @@ export function OriginalsTable({
             <TableCell className="text-muted-foreground">
               {original.tender_type}
             </TableCell>
+            <TableCell>{original.stage}</TableCell>
             <TableCell className="text-muted-foreground">
-              {original.current_holder ?? "Sin registro"}
+              {original.current_holder ?? "—"}
             </TableCell>
             {onDelete && (
               <TableCell className="text-right">

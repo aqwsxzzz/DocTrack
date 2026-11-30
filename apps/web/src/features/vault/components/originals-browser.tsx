@@ -1,31 +1,27 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { SectionTabs } from "@/components/section-tabs";
 import { useAuthStore } from "@/features/auth/store/auth-store";
-import { useClientsQuery } from "@/features/clients/api/clients-queries";
+import {
+  useClientsQuery,
+  useEditableClientsQuery,
+} from "@/features/clients/api/clients-queries";
 import {
   useAllOriginalsQuery,
   useDeleteOriginalMutation,
 } from "../api/vault-queries";
-import type { Original } from "../types/vault-types";
+import type { Original, OriginalFilters } from "../types/vault-types";
 import { CreateOriginalDialog } from "./create-original-dialog";
+import { OriginalsFilters } from "./originals-filters";
 import { OriginalsTable } from "./originals-table";
-
-const ALL = "__all__";
 
 export function OriginalsBrowser(): React.JSX.Element {
   const isAdmin = useAuthStore((state) => state.user?.role === "admin");
-  const [clientId, setClientId] = useState<string | null>(null);
-  const query = useAllOriginalsQuery({ client_id: clientId });
+  const [filters, setFilters] = useState<OriginalFilters>({});
+  const query = useAllOriginalsQuery(filters);
   const deleteMutation = useDeleteOriginalMutation();
   const clientsQuery = useClientsQuery({ limit: 100, offset: 0, search: "" });
+  const canCreate = (useEditableClientsQuery().data?.items.length ?? 0) > 0;
 
   function handleDelete(original: Original): void {
     deleteMutation.mutate(original.id, {
@@ -38,24 +34,13 @@ export function OriginalsBrowser(): React.JSX.Element {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <SectionTabs />
-        <CreateOriginalDialog />
+        {canCreate && <CreateOriginalDialog />}
       </div>
-      <Select
-        value={clientId ?? ALL}
-        onValueChange={(value) => setClientId(value === ALL ? null : value)}
-      >
-        <SelectTrigger className="w-48">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>Todos los clientes</SelectItem>
-          {clientsQuery.data?.items.map((client) => (
-            <SelectItem key={client.id} value={client.id}>
-              {client.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <OriginalsFilters
+        filters={filters}
+        onChange={setFilters}
+        clients={clientsQuery.data?.items}
+      />
       {query.isPending ? (
         <p className="text-sm text-muted-foreground">Cargando…</p>
       ) : query.isError ? (

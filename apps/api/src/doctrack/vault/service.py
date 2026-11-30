@@ -1,77 +1,43 @@
 import uuid
-from collections.abc import Iterable
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.models import User
-from ..client.models import Client
 from ..client.service import visible_client_ids_query
 from ..library.models import StoredFile
 from ..storage import StorageBackend, StoredFileRef
-from .models import CustodyEvent, OriginalDocument, TenderType
-from .schemas import CustodyEventOut, OriginalOut
-
-
-async def _user_names(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
-    id_list = [i for i in set(ids) if i is not None]
-    if not id_list:
-        return {}
-    rows = await db.execute(select(User.id, User.full_name).where(User.id.in_(id_list)))
-    return {row.id: row.full_name for row in rows.all()}
-
-
-async def _client_names(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
-    id_list = [i for i in set(ids) if i is not None]
-    if not id_list:
-        return {}
-    rows = await db.execute(
-        select(Client.id, Client.name).where(Client.id.in_(id_list))
-    )
-    return {row.id: row.name for row in rows.all()}
-
-
-async def get_current_holders(
-    db: AsyncSession, original_ids: list[uuid.UUID]
-) -> dict[uuid.UUID, str | None]:
-    if not original_ids:
-        return {}
-    rows = (
-        await db.execute(
-            select(
-                CustodyEvent.original_document_id,
-                CustodyEvent.holder_user_id,
-                CustodyEvent.holder_label,
-            )
-            .where(CustodyEvent.original_document_id.in_(original_ids))
-            .distinct(CustodyEvent.original_document_id)
-            .order_by(CustodyEvent.original_document_id, CustodyEvent.occurred_at.desc())
-        )
-    ).all()
-    names = await _user_names(db, [r.holder_user_id for r in rows if r.holder_user_id])
-    return {
-        r.original_document_id: (names.get(r.holder_user_id) if r.holder_user_id else r.holder_label)
-        for r in rows
-    }
+from .custody_service import get_current_holders
+from .lookups import client_names
+from .models import (
+    FianzaStage,
+    OriginalDocument,
+    OriginalStageEvent,
+    TenderType,
+)
+from .schemas import OriginalOut
+from .stages_service import StageSummary, stage_summaries
 
 
 def _to_original_out(
-    doc: OriginalDocument,
-    current_holder: str | None,
-    owner_name: str | None,
-    client_name: str | None,
+    doc: OriginalDocument, names: dict[uuid.UUID, str], extras: tuple[str | None, StageSummary]
 ) -> OriginalOut:
+    current_holder, summary = extras
     return OriginalOut(
         id=doc.id,
         client_id=doc.client_id,
-        client_name=client_name,
+        client_name=names.get(doc.client_id),
         external_owner_id=doc.external_owner_id,
-        external_owner_name=owner_name,
+        external_owner_name=names.get(doc.external_owner_id) if doc.external_owner_id else None,
         tender_type=doc.tender_type,
         tender_number=doc.tender_number,
         contract_expiration_date=doc.contract_expiration_date,
         description=doc.description,
+        stage=doc.stage,
+        stage_changed_at=summary.changed_at,
+        delivered_by=summary.delivered_by,
+        receipt_event_id=summary.receipt_event_id,
         has_backup=doc.file_id is not None,
         filename=doc.file.filename if doc.file else None,
         current_holder=current_holder,
@@ -81,41 +47,15 @@ def _to_original_out(
 
 
 async def build_originals(db: AsyncSession, docs: list[OriginalDocument]) -> list[OriginalOut]:
-    holders = await get_current_holders(db, [d.id for d in docs])
-    names = await _client_names(
-        db,
-        [d.client_id for d in docs] + [d.external_owner_id for d in docs if d.external_owner_id],
+    ids = [d.id for d in docs]
+    holders = await get_current_holders(db, ids)
+    summaries = await stage_summaries(db, ids)
+    names = await client_names(
+        db, [d.client_id for d in docs] + [d.external_owner_id for d in docs]
     )
     return [
-        _to_original_out(
-            d,
-            holders.get(d.id),
-            names.get(d.external_owner_id) if d.external_owner_id else None,
-            names.get(d.client_id),
-        )
+        _to_original_out(d, names, (holders.get(d.id), summaries.get(d.id, StageSummary())))
         for d in docs
-    ]
-
-
-async def build_custody_events(
-    db: AsyncSession, events: list[CustodyEvent]
-) -> list[CustodyEventOut]:
-    holder_ids = [e.holder_user_id for e in events if e.holder_user_id]
-    names = await _user_names(db, holder_ids + [e.recorded_by for e in events])
-    return [
-        CustodyEventOut(
-            id=e.id,
-            holder_user_id=e.holder_user_id,
-            holder_label=e.holder_label,
-            holder_display=(names.get(e.holder_user_id) if e.holder_user_id else e.holder_label)
-            or "—",
-            occurred_at=e.occurred_at,
-            recorded_by=e.recorded_by,
-            recorded_by_name=names.get(e.recorded_by),
-            note=e.note,
-            created_at=e.created_at,
-        )
-        for e in events
     ]
 
 
@@ -153,6 +93,15 @@ async def create_original(
         created_by=created_by,
     )
     db.add(doc)
+    await db.flush()
+    db.add(
+        OriginalStageEvent(
+            original_document_id=doc.id,
+            stage=FianzaStage.recibida,
+            occurred_at=datetime.now(UTC),
+            recorded_by=created_by,
+        )
+    )
     await db.commit()
     await db.refresh(doc)
     return doc
@@ -174,6 +123,7 @@ async def list_all_originals(
     user: User,
     *,
     client_id: uuid.UUID | None,
+    stage: FianzaStage | None,
     limit: int,
     offset: int,
 ) -> tuple[list[OriginalDocument], int]:
@@ -182,6 +132,8 @@ async def list_all_originals(
     )
     if client_id is not None:
         base = base.where(OriginalDocument.client_id == client_id)
+    if stage is not None:
+        base = base.where(OriginalDocument.stage == stage)
     total = await db.scalar(select(func.count()).select_from(base.subquery())) or 0
     result = await db.execute(
         base.order_by(OriginalDocument.created_at.desc()).limit(limit).offset(offset)
@@ -198,48 +150,22 @@ async def get_original(
 async def delete_original(
     db: AsyncSession, storage: StorageBackend, doc: OriginalDocument
 ) -> None:
-    object_key = doc.file.object_key if doc.file else None
-    file_id = doc.file_id
+    """Delete the original with its stage history and every file it owns."""
+    files = await _owned_files(db, doc)
     await db.delete(doc)
-    if file_id is not None:
-        stored = await db.get(StoredFile, file_id)
-        if stored is not None:
-            await db.delete(stored)
+    await db.flush()  # cascades stage events, freeing their stored_files rows
+    for stored in files:
+        await db.delete(stored)
     await db.commit()
-    if object_key is not None:
-        await storage.delete(object_key)
+    for stored in files:
+        await storage.delete(stored.object_key)
 
 
-async def add_custody_event(
-    db: AsyncSession,
-    *,
-    original_id: uuid.UUID,
-    holder_user_id: uuid.UUID | None,
-    holder_label: str | None,
-    occurred_at: datetime,
-    recorded_by: uuid.UUID,
-    note: str | None,
-) -> CustodyEvent:
-    event = CustodyEvent(
-        original_document_id=original_id,
-        holder_user_id=holder_user_id,
-        holder_label=holder_label,
-        occurred_at=occurred_at,
-        recorded_by=recorded_by,
-        note=note,
+async def _owned_files(db: AsyncSession, doc: OriginalDocument) -> list[StoredFile]:
+    event_file_ids = select(OriginalStageEvent.file_id).where(
+        OriginalStageEvent.original_document_id == doc.id,
+        OriginalStageEvent.file_id.is_not(None),
     )
-    db.add(event)
-    await db.commit()
-    await db.refresh(event)
-    return event
-
-
-async def list_custody_events(
-    db: AsyncSession, original_id: uuid.UUID
-) -> list[CustodyEvent]:
-    result = await db.execute(
-        select(CustodyEvent)
-        .where(CustodyEvent.original_document_id == original_id)
-        .order_by(CustodyEvent.occurred_at.desc(), CustodyEvent.created_at.desc())
-    )
-    return list(result.scalars().all())
+    result = await db.scalars(select(StoredFile).where(StoredFile.id.in_(event_file_ids)))
+    files = list(result.all())
+    return [doc.file, *files] if doc.file is not None else files

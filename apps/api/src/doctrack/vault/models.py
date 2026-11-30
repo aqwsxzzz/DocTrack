@@ -17,6 +17,20 @@ class TenderType(str, enum.Enum):
     otro = "Otro"
 
 
+class FianzaStage(str, enum.Enum):
+    """Lifecycle of a fianza original, in order. Moves forward only."""
+
+    recibida = "Recibida de la aseguradora"
+    entregada = "Entregada al licitante"
+    vigente = "Vigente"
+    recuperada = "Recuperada"
+    devuelta = "Devuelta a la aseguradora"
+
+    @property
+    def position(self) -> int:
+        return list(FianzaStage).index(self)
+
+
 class OriginalDocument(Base):
     __tablename__ = "original_documents"
 
@@ -41,6 +55,14 @@ class OriginalDocument(Base):
     contract_expiration_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Free-form description of what the bond is for — required, can be long.
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    # Denormalized current stage (= latest OriginalStageEvent) for filtering.
+    stage: Mapped[FianzaStage] = mapped_column(
+        Enum(FianzaStage, name="fianza_stage", native_enum=False),
+        default=FianzaStage.recibida,
+        server_default=FianzaStage.recibida.name,
+        index=True,
+        nullable=False,
+    )
     file_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("stored_files.id"), nullable=True
     )
@@ -82,3 +104,41 @@ class CustodyEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class OriginalStageEvent(Base):
+    """Append-only stage history. `performed_by_*` is who did the step in the
+    real world (e.g. who delivered the bond) — an app user or a typed name."""
+
+    __tablename__ = "original_stage_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    original_document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("original_documents.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    stage: Mapped[FianzaStage] = mapped_column(
+        Enum(FianzaStage, name="fianza_stage", native_enum=False), nullable=False
+    )
+    performed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+    )
+    performed_by_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    recorded_by: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # e.g. the receipt scan on the "entregada" step.
+    file_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("stored_files.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    file: Mapped[StoredFile | None] = relationship(lazy="joined")

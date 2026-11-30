@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field, model_validator
 
-from .models import TenderType
+from .models import FianzaStage, TenderType
 
 
 class OriginalOut(BaseModel):
@@ -16,6 +16,11 @@ class OriginalOut(BaseModel):
     tender_number: str
     contract_expiration_date: date | None
     description: str
+    stage: FianzaStage
+    stage_changed_at: datetime | None
+    delivered_by: str | None
+    # Stage event holding the receipt scan (download via its id), if any.
+    receipt_event_id: uuid.UUID | None
     has_backup: bool
     filename: str | None
     current_holder: str | None
@@ -35,7 +40,7 @@ class CustodyEventCreate(BaseModel):
     note: str | None = Field(default=None, max_length=10_000)
 
     @model_validator(mode="after")
-    def _require_one_holder(self) -> "CustodyEventCreate":
+    def _require_one_holder(self) -> CustodyEventCreate:
         if self.holder_user_id is None and not (self.holder_label and self.holder_label.strip()):
             raise ValueError("Provide either holder_user_id or holder_label")
         return self
@@ -50,4 +55,18 @@ class CustodyEventOut(BaseModel):
     recorded_by: uuid.UUID
     recorded_by_name: str | None
     note: str | None
+    created_at: datetime
+
+
+class StageEventOut(BaseModel):
+    id: uuid.UUID
+    stage: FianzaStage
+    performed_by_user_id: uuid.UUID | None
+    performed_by_label: str | None
+    performed_by_display: str | None
+    occurred_at: datetime
+    recorded_by: uuid.UUID
+    recorded_by_name: str | None
+    note: str | None
+    filename: str | None
     created_at: datetime
